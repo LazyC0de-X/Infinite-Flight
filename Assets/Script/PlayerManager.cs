@@ -1,193 +1,177 @@
-﻿using UnityEngine;
+﻿//LazyCodeX
+
+using UnityEngine;
 using System.Collections;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 public class PlayerManager : MonoBehaviour {
 
-	public float speed = 20.0f; // Speed of the player
+    public float speed = 20.0f; 
 
-    //#swapnil
     public ControlManager controlmanager;
     Vector2 InputAxes;
-    //#swapnil
 
-    // UI related GameObject.
+    [Header("Audio Settings")]
+    public AudioSource gameplayMusic;
+    public AudioSource sfxSource;
+    public AudioClip collisionSound;
+
     public GameObject PauseMenuobj;
-	public GameObject GameOverMenu;
-	public GameObject HighScoreObj;
-	public GameObject ScoreObj;
-	// UI related text.
-	Text HscoreText;
-	Text ScoreText;
+    public GameObject GameOverMenu;
 
-	// Two global float to smooth movement and rotation.
-	private float zrotation = 0.0f;
-	private float xrotation = 0.0f;
+    // Removed ScoreObj and HighScoreObj references
+    private int score = 0; 
+    private int highScore = 0;
+    private bool alive = true; 
+    private bool Paused = false; 
+    private bool GameLost = false; 
 
-	private int score = 0; // The score of the player
-	private bool alive = true; // Has your player hit another object ?
-	private bool Paused = false; // Is the game paused ?
-	private bool GameLost = false; // Is the Game lost ?
-
-	private Quaternion calibration; // The quaternion used to calibrate our vector direction.
+    private Quaternion calibration; 
     bool revCon = false;
-    public Cameramovement cammov;
+    
+    // Removed Cameramovement cammov
     public float hor, vert;
 
-    //#swapnil
+    // Custom style for the GUI
+    private GUIStyle guiStyle = new GUIStyle();
+
     void Start()
-	{
-		// When the Game start, this script will make up the calibration quaternion with previously saved value.
-		// Same code can be seen in the Cameramovement script played in the intro scene.
-		calibration = new Quaternion(PlayerPrefs.GetFloat("quadx"), PlayerPrefs.GetFloat("quady"), PlayerPrefs.GetFloat("quadz"), PlayerPrefs.GetFloat("quadw"));
+    {
+        calibration = new Quaternion(PlayerPrefs.GetFloat("quadx"), PlayerPrefs.GetFloat("quady"), PlayerPrefs.GetFloat("quadz"), PlayerPrefs.GetFloat("quadw"));
 
-		// We search the Text compoment of the two GameObject who will manage score and Highscore displaying.
-		HscoreText = HighScoreObj.GetComponent<Text>();
-		ScoreText = ScoreObj.GetComponent<Text>();
-
-		// We then apply the Highscore (saved in the playerpref) and the current score (global value).
-		HscoreText.text = "High score : " + PlayerPrefs.GetInt("HighScore");
-		ScoreText.text = "Score : " + score;
-
+        highScore = PlayerPrefs.GetInt("HighScore");
         revCon = PlayerPrefs.GetInt("revCon") == 1 ? true : false;
-	}
 
-	Vector3 FixAcceleration (Vector3 acceleration)
-	{
-		// This function will calibrate our vector acceleration with the quaternion we created in the start function.
-		Vector3 fixedAcceleration = calibration * acceleration;
-		return (fixedAcceleration);
-	}
-    public void Left()
-    {
-        cammov.hor = -1;
-        hor = -1;
+        if (gameplayMusic != null && !gameplayMusic.isPlaying)
+        {
+            gameplayMusic.Play();
+        }
+
+        // Setup GUI Style
+        guiStyle.fontSize = 25;
+        guiStyle.normal.textColor = Color.white;
+        guiStyle.fontStyle = FontStyle.Bold;
     }
-    public void Right()
+
+    // --- NEW ONGUI DISPLAY ---
+    void OnGUI()
     {
-        cammov.hor = 1;
-        hor = 1;
+        // Display Score (Top Left)
+        GUI.Label(new Rect(20, 20, 200, 40), "Score: " + score, guiStyle);
+        
+        // Display High Score (Top Right)
+        GUIStyle rightAlign = new GUIStyle(guiStyle);
+        rightAlign.alignment = TextAnchor.UpperRight;
+        GUI.Label(new Rect(Screen.width - 220, 20, 200, 40), "High Score: " + highScore, rightAlign);
     }
-    public void Down()
+
+    Vector3 FixAcceleration (Vector3 acceleration)
     {
-        cammov.vert = -1;
-        vert = -1;
+        Vector3 fixedAcceleration = calibration * acceleration;
+        return (fixedAcceleration);
     }
-    public void Up()
-    {
-        cammov.vert = 1;
-        vert = 1;
-    }
+
     void Update()
-	{
-		Vector3 dir; // Where will the camera will point.
-		Vector3 fixeddir; // Camera direction calibrated.
-		Vector3 position; // Position of the player.
+    {
+        Vector3 dir; 
+        Vector3 fixeddir; 
+        Vector3 position; 
 
-		if (!alive && !GameLost) // By having tow boolean for this, we will make sure we will enter in this statement only once.
-		{
-			GameLost = true; // You're dead. GAME OVER
+        if (!alive && !GameLost) 
+        {
+            GameLost = true; 
+            Time.timeScale = 0.0f; 
 
-            //MultiplayerManager.Instance.CallADs(); need change
-			Time.timeScale = 0.0f; // Pause the game.
+            if (gameplayMusic != null) gameplayMusic.Stop();
 
-			GameOverMenu.SetActive(true); // Display GameOver Menu.
+            GameOverMenu.SetActive(true); 
 
-			if (score > PlayerPrefs.GetInt("HighScore")) // if your score is higher than the Highscore, replace it.
-				PlayerPrefs.SetInt("HighScore", score);
-            //MultiplayerManager.Instance.LeaderboardUpdate();
-		}
+            if (score > PlayerPrefs.GetInt("HighScore")) 
+            {
+                PlayerPrefs.SetInt("HighScore", score);
+                highScore = score; // Update local highscore for display
+            }
+        }
 
-		if (!Paused && !GameLost) // show must go on
-		{
-			dir = new Vector3(0.0f, 0.0f, 0.0f); //First we initialise dir to a null value.
-			position = transform.position; // then our position.
+        if (!Paused && !GameLost) 
+        {
+            dir = new Vector3(0.0f, 0.0f, 0.0f); 
+            position = transform.position; 
 
-			speed += 0.25f * Time.deltaTime; // speed will increase by 0.25 each seconds.
+            speed += 0.25f * Time.deltaTime; 
 
             GetInput();
 
             dir.x += InputAxes.x;
-			dir.y += InputAxes.y;
-			// we add Input value from horizontal and vertical axis.
-			// Note that this wont work on mobile as we don't have controller like up and down key on mobile.
+            dir.y += InputAxes.y;
 
-			dir += Input.acceleration; // Take the accelerometer input into account.
-			fixeddir = FixAcceleration(dir); // Fix the direction with our Fixacceleration function.
+            dir += Input.acceleration; 
+            fixeddir = FixAcceleration(dir); 
 
-			fixeddir.x = Mathf.Clamp(fixeddir.x * 3.0f, -1.5f, 1.5f);
-			fixeddir.y = Mathf.Clamp(fixeddir.y * 3.0f, -1.5f, 1.5f);
-            // The multiply these value by 3 but clamp them so they wont be higher than 1 or lower than -1.
+            fixeddir.x = Mathf.Clamp(fixeddir.x * 3.0f, -1.5f, 1.5f);
+            fixeddir.y = Mathf.Clamp(fixeddir.y * 3.0f, -1.5f, 1.5f);
 
             if (revCon)
                 fixeddir.y = -fixeddir.y;
 
             zrotation = Mathf.Lerp(zrotation, -fixeddir.x / 10.0f, Time.deltaTime * 3f);
-			xrotation = Mathf.Lerp(xrotation, -fixeddir.y / 10.0f, Time.deltaTime * 3f);
-            // We then lerp these value with last frame value so it smooth it a bit.
+            xrotation = Mathf.Lerp(xrotation, -fixeddir.y / 10.0f, Time.deltaTime * 3f);
 
-            position.x += fixeddir.x * speed * Time.deltaTime; // move the player in the x axis depending on his input.
-			position.z += speed * Time.deltaTime; // always make the player going forward.
-			position.y += fixeddir.y * speed * 0.66f * Time.deltaTime; // move the player in the y axis depending on his input.
-			// the player will be a little slower in the y axis than other axis.
+            position.x += fixeddir.x * speed * Time.deltaTime; 
+            position.z += speed * Time.deltaTime; 
+            position.y += fixeddir.y * speed * 0.66f * Time.deltaTime; 
 
-			transform.position = position;
-			transform.rotation = new Quaternion(xrotation, transform.rotation.y, zrotation, transform.rotation.w);
-			//apply the rotation and the position.
+            transform.position = position;
+            transform.rotation = new Quaternion(xrotation, transform.rotation.y, zrotation, transform.rotation.w);
 
-			score = (int)(position.z); //score is equal to the z position of the player.
-			ScoreText.text = "Score : " + score; // update the score.
-			RenderSettings.ambientIntensity = 0.5f - ((float)score / 10000.0f); // Esthetics settings- The higher the score of
-			// the player will be, the more "dark and contrasted" the game will look.
-		}
-	}
-
-	void OnCollisionEnter(Collision collisionInfo)
-	{
-		// End the game if the player touch another object.
-		alive = false;
-	}
-
-
-	// These 3 function are trigerred by the UI (that's why they are public).
-
-	public void PauseMenu()
-	{
-		// the pause menu can only be activated if the game is not lost.
-		if (!GameLost)
-		{
-			// These two statement will activate the menu if he is desactived and vice versa.
-			if (PauseMenuobj.activeSelf == true)
-			{
-				PauseMenuobj.SetActive(false);
-				Paused = false;
-				Time.timeScale = 1.0f;
-			}
-			else
-			{
-				PauseMenuobj.SetActive(true);
-				Paused = true;
-				Time.timeScale = 0.0f;
-			}
-		}
-	}
-
-	public void RetryButton()
-	{
-        SceneManager.LoadScene("Flaw");
+            score = (int)(position.z); 
+            RenderSettings.ambientIntensity = 0.5f - ((float)score / 10000.0f); 
+        }
     }
 
-	public void MainMenuButton()
-	{
-        SceneManager.LoadScene("MainMenu");
-	}
+    void OnCollisionEnter(Collision collisionInfo)
+    {
+        if (alive) 
+        {
+            if (sfxSource != null && collisionSound != null)
+            {
+                sfxSource.PlayOneShot(collisionSound);
+            }
+            alive = false;
+        }
+    }
 
-    //#swapnil
+    public void PauseMenu()
+    {
+        if (!GameLost)
+        {
+            if (PauseMenuobj.activeSelf == true)
+            {
+                PauseMenuobj.SetActive(false);
+                Paused = false;
+                Time.timeScale = 1.0f;
+                if (gameplayMusic != null) gameplayMusic.UnPause();
+            }
+            else
+            {
+                PauseMenuobj.SetActive(true);
+                Paused = true;
+                Time.timeScale = 0.0f;
+                if (gameplayMusic != null) gameplayMusic.Pause();
+            }
+        }
+    }
+
+    public void RetryButton() { SceneManager.LoadScene("Flaw"); }
+    public void MainMenuButton() { SceneManager.LoadScene("MainMenu"); }
+
     void GetInput()
     {
         InputAxes.x = controlmanager.horizontal;
         InputAxes.y = controlmanager.vertical;
     }
-    //#swapnil
+    
+    // Variables for rotation logic
+    private float zrotation = 0.0f;
+    private float xrotation = 0.0f;
 }

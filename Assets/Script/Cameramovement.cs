@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿//LazyCodeX
+
+using UnityEngine;
 using System.Collections;
 
 public class Cameramovement : MonoBehaviour {
@@ -62,4 +64,5 @@ public class Cameramovement : MonoBehaviour {
 		transform.rotation = new Quaternion(xrotation, transform.rotation.y, zrotation, transform.rotation.w);
 		//apply the rotation.
 	}
+
 }
